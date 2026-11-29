@@ -2,7 +2,7 @@ import { and, eq, isNull, sql } from "drizzle-orm"
 
 import { profiles, pushDevices } from "@/db/schema"
 
-import { cancelFutureBookingsOf, lockFutureSessionsOf } from "./bookings"
+import { cancelFutureBookingsOf, lockFutureSessionsOf, type Promotion } from "./bookings"
 import type { Db } from "./db"
 
 // "Eliminar mi cuenta" (SPEC F1, ARCHITECTURE §2). El perfil no se borra: se anonimiza para conservar el
@@ -15,7 +15,12 @@ export const DELETED_NAME = "Usuario eliminado"
  * dispositivos de notificaciones, todo o nada. Devuelve la foto que tenía (para borrar el archivo) o `undefined`
  * si ya estaba anonimizado.
  */
-export async function anonymizeAccount(db: Db, userId: string, now = new Date()): Promise<{ avatarUrl: string | null } | undefined> {
+export async function anonymizeAccount(
+  db: Db,
+  userId: string,
+  now = new Date(),
+  promotions?: Promotion[],
+): Promise<{ avatarUrl: string | null } | undefined> {
   return db.transaction(async (tx) => {
     // Las sesiones antes que el perfil, como al reservar (lib/data/bookings.ts)
     const locked = await lockFutureSessionsOf(tx, userId, now)
@@ -38,7 +43,7 @@ export async function anonymizeAccount(db: Db, userId: string, now = new Date())
       })
       .where(eq(profiles.userId, userId))
 
-    await cancelFutureBookingsOf(tx, userId, locked, now)
+    await cancelFutureBookingsOf(tx, userId, locked, now, promotions)
 
     await tx.delete(pushDevices).where(eq(pushDevices.userId, userId))
     return { avatarUrl: current.avatarUrl }

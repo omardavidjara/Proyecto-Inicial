@@ -6,7 +6,7 @@ import type { ClassColor } from "@/lib/sessions"
 import type { ClassKind } from "@/lib/validation/class-types"
 import type { OneOffSessionInput, ScheduleSlotInput, SessionInput } from "@/lib/validation/schedule"
 
-import { promoteWaitlist } from "./bookings"
+import { promoteWaitlist, type Promotion } from "./bookings"
 import type { Db } from "./db"
 
 // Plantilla semanal y generación de sesiones (SPEC F3). Solo administración y el cron: quien llama (lib/dal.ts)
@@ -311,7 +311,13 @@ export async function createOneOffSession(db: Db, input: OneOffSessionInput, now
  * cambiada a mano (`is_customized`): los cambios de la plantilla ya no la tocan. El aforo no puede bajar de
  * las reservas confirmadas. Al subir el aforo se promueve la lista de espera (ARCHITECTURE §4).
  */
-export async function updateSession(db: Db, id: string, input: SessionInput, now = new Date()): Promise<SessionSaveResult> {
+export async function updateSession(
+  db: Db,
+  id: string,
+  input: SessionInput,
+  now = new Date(),
+  promotions?: Promotion[],
+): Promise<SessionSaveResult> {
   return db.transaction(async (tx) => {
     // Bloquea la sesión, como al reservar (ARCHITECTURE §4): el recuento de reservas no cambia mientras tanto
     const [current] = await tx
@@ -338,7 +344,7 @@ export async function updateSession(db: Db, id: string, input: SessionInput, now
     // Guardar sin cambios no la aparta de la plantilla
     if (!unchanged) {
       await tx.update(sessions).set({ ...times, capacity, coachId: input.coachId, isCustomized: true }).where(eq(sessions.id, id))
-      if (capacity > current.capacity) await promoteWaitlist(tx, id, now)
+      if (capacity > current.capacity) await promoteWaitlist(tx, id, now, promotions)
     }
     return "saved"
   })
@@ -346,9 +352,15 @@ export async function updateSession(db: Db, id: string, input: SessionInput, now
 
 /**
  * Cancela una sesión programada que aún no ha empezado y anula sus reservas vivas, sin descontarlas de la tarifa
- * (ARCHITECTURE §4). La ocurrencia de la plantilla no se vuelve a generar. Pendiente para F10: avisar por push.
+ * (ARCHITECTURE §4). La ocurrencia de la plantilla no se vuelve a generar. `affected` recoge las reservas anuladas para avisar por push.
  */
-export async function cancelSession(db: Db, id: string, reason: string | null, now = new Date()): Promise<CancelSessionResult> {
+export async function cancelSession(
+  db: Db,
+  id: string,
+  reason: string | null,
+  now = new Date(),
+  affected?: { id: string; userId: string }[],
+): Promise<CancelSessionResult> {
   return db.transaction(async (tx) => {
     const [current] = await tx
       .select({ status: sessions.status, startsAt: sessions.startsAt })
@@ -362,7 +374,8 @@ export async function cancelSession(db: Db, id: string, reason: string | null, n
       .update(bookings)
       .set({ status: "cancelled", cancelledAt: now })
       .where(and(eq(bookings.sessionId, id), inArray(bookings.status, ["confirmed", "waitlisted"])))
-      .returning({ id: bookings.id })
+      .returning({ id: bookings.id, userId: bookings.userId })
+    affected?.push(...cancelled)
     return { result: "cancelled", cancelledBookings: cancelled.length }
   })
 }

@@ -127,7 +127,7 @@ id, title, body, created_by → profiles, published_at.
 id, user_id → profiles, platform enum `web | android | ios`, token text único, p256dh text null, auth text null, last_seen_at. En Web Push `token` es la dirección (endpoint) del servicio de push y `p256dh`/`auth` las claves de cifrado, obligatorias si `platform = web` (migración 0006). La dirección es única: si otra cuenta entra en el mismo navegador, el dispositivo pasa a ella; al cerrar sesión se borra.
 
 ### `notifications` (registro de envíos, evita duplicados)
-id, user_id, kind enum `reminder | waitlist_promoted | session_cancelled | account_approved | announcement`, ref_id uuid null (reserva, sesión o aviso), sent_at. Único `(user_id, kind, ref_id)`.
+id, user_id, kind enum `reminder | waitlist_promoted | session_cancelled | account_approved | announcement`, ref_id uuid null (la reserva en `reminder`, `waitlist_promoted` y `session_cancelled`; el aviso en `announcement`), sent_at. Único `(user_id, kind, ref_id)`.
 
 ### `login_attempts` (límite de intentos de inicio de sesión)
 key text PK (HMAC-SHA256 con `NEON_AUTH_COOKIE_SECRET` de `login-email:<correo>` o `login-ip:<ip>`: no guarda correos ni IP), failures int > 0, window_started_at. Índice en `window_started_at` para borrar lo caducado. Neon Auth no recibe la IP del cliente cuando el login pasa por una Server Action, así que su límite no distingue personas: este sí (`lib/data/login-attempts.ts`). 5 fallos por correo o 20 por IP en 15 min bloquean el intento sin llamar a Neon Auth; entrar bien borra los del correo; las filas se borran a las 24 h. Si la consulta falla, se deja pasar el intento y se avisa a Sentry.
@@ -225,7 +225,7 @@ app/
   aviso-legal                      Aviso legal y condiciones de uso (pública, sin sesión; LSSI)
   api/auth/[...path]               Neon Auth
   api/cron/generate-sessions       Diario (Vercel Cron, 3:00 UTC, vercel.json): crea sesiones de la plantilla (próximas 4 semanas)
-  api/cron/reminders               Cada 15 min: recordatorios de clase (ver §11: requiere plan Pro o programador externo)
+  api/cron/reminders               Recordatorios de clase 2 h antes; la llama cron-job.org cada 15 min en horario del gimnasio, con GitHub Actions de respaldo (ver §11)
 ```
 
 - `/` redirige: sin sesión → `/login`; cliente → `/inicio`, entrenador → `/entrenador`, admin/desarrollador → `/admin` (si además es entrenador, "Hoy" y "Más" enlazan a "Mi semana"). Hasta la Fase 3, `/` es el índice del prototipo.

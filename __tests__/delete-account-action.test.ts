@@ -56,7 +56,7 @@ describe('eliminar mi cuenta', () => {
 
   test('confirmado (da igual mayúsculas o espacios): anonimiza, borra la foto y el acceso, cierra sesión y avisa', async () => {
     await expect(deleteAccount({}, confirm('  eliminar '))).rejects.toThrow('NEXT_REDIRECT /login?cuenta=eliminada')
-    expect(mocks.anonymizeAccount).toHaveBeenCalledWith('tx-db', USER)
+    expect(mocks.anonymizeAccount).toHaveBeenCalledWith('tx-db', USER, undefined, [])
     expect(mocks.del).toHaveBeenCalledWith('https://x/avatars/a/foto.webp')
     expect(mocks.deleteAuthUser).toHaveBeenCalledWith(USER)
     expect(mocks.signOut).toHaveBeenCalled()

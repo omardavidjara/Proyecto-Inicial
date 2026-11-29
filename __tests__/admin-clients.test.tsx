@@ -79,7 +79,7 @@ describe('acción de altas y bajas', () => {
     ['approve', 'approveClient', 'done', ['tx-db', CLIENT_ID, null], 'Alta aprobada'],
     ['reject', 'rejectClient', true, ['http-db', CLIENT_ID], 'Alta rechazada'],
     ['reactivate', 'reactivateClient', 'done', ['tx-db', CLIENT_ID, null], 'Cliente reactivado'],
-    ['deactivate', 'deactivateClient', true, ['tx-db', CLIENT_ID], 'dado de baja'],
+    ['deactivate', 'deactivateClient', true, ['tx-db', CLIENT_ID, undefined, undefined, []], 'dado de baja'],
   ] as const)('%s: llama a la capa de datos y refresca', async (decision, fn, resolved, args, message) => {
     mocks[fn].mockResolvedValue(resolved)
     const result = await decideClientAction(decision, CLIENT_ID)

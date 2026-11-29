@@ -5,7 +5,7 @@ import { bookings, memberships, plans, profiles, sessions } from "@/db/schema"
 import { addDays, toDateKey } from "@/lib/dates"
 import type { ProfileStatus } from "@/lib/roles"
 
-import { cancelFutureBookingsOf, lockFutureSessionsOf } from "./bookings"
+import { cancelFutureBookingsOf, lockFutureSessionsOf, type Promotion } from "./bookings"
 import type { Db } from "./db"
 import { assignPlan, endMembershipsFrom, isActivePlan } from "./memberships"
 
@@ -148,14 +148,20 @@ export function reactivateClient(db: Db, userId: string, planId: string | null =
  * Dar de baja: activo → baja, su tarifa termina hoy (las programadas se quitan) y se anulan sus reservas
  * futuras, sin descontar, promoviendo la lista de espera de esas sesiones (ARCHITECTURE §4). Todo o nada.
  */
-export async function deactivateClient(db: Db, userId: string, today = toDateKey(new Date()), now = new Date()) {
+export async function deactivateClient(
+  db: Db,
+  userId: string,
+  today = toDateKey(new Date()),
+  now = new Date(),
+  promotions?: Promotion[],
+) {
   return db.transaction(async (tx) => {
     // Las sesiones antes que el perfil, como al reservar (lib/data/bookings.ts)
     const locked = await lockFutureSessionsOf(tx, userId, now)
     const changed = await transition(tx, userId, "active", { status: "inactive", deactivatedAt: sql`now()` })
     if (!changed) return false
     await endMembershipsFrom(tx, userId, addDays(today, 1))
-    await cancelFutureBookingsOf(tx, userId, locked, now)
+    await cancelFutureBookingsOf(tx, userId, locked, now, promotions)
     return true
   })
 }

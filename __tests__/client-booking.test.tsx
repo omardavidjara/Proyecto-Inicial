@@ -69,10 +69,10 @@ describe('acciones', () => {
   test('anular y cambiar avisan de la anulación tardía', async () => {
     mocks.cancelBooking.mockResolvedValue('late_cancelled')
     expect(await cancelBookingAction('b-1')).toMatchObject({ ok: true, message: expect.stringMatching(/tardía/) })
-    expect(mocks.cancelBooking).toHaveBeenCalledWith('tx-db', 'user-1', 'b-1')
+    expect(mocks.cancelBooking).toHaveBeenCalledWith('tx-db', 'user-1', 'b-1', expect.any(Date), [])
     mocks.changeBooking.mockResolvedValue('changed_late')
     expect(await changeBookingAction('b-1', SESSION_ID)).toMatchObject({ ok: true, message: expect.stringMatching(/tardía/) })
-    expect(mocks.changeBooking).toHaveBeenCalledWith('tx-db', 'user-1', 'b-1', SESSION_ID)
+    expect(mocks.changeBooking).toHaveBeenCalledWith('tx-db', 'user-1', 'b-1', SESSION_ID, expect.any(Date), [])
   })
 
   test('el administrador reserva para sí; el entrenador sin administración no llega a los datos', async () => {

@@ -245,7 +245,7 @@ describe('próximas sesiones: guardar', () => {
     expect(mocks.createOneOffSession).toHaveBeenCalledWith('tx-db', { ...parsedSession, classTypeId: TYPE_ID })
 
     expect(await saveSessionAction({}, form({ ...validSession, id: SESSION_ID, classTypeId: INDIVIDUAL_ID }))).toEqual({ saved: true })
-    expect(mocks.updateSession).toHaveBeenCalledWith('tx-db', SESSION_ID, parsedSession)
+    expect(mocks.updateSession).toHaveBeenCalledWith('tx-db', SESSION_ID, parsedSession, expect.any(Date), [])
     expect(mocks.refresh).toHaveBeenCalledTimes(2)
   })
 
@@ -276,14 +276,14 @@ describe('próximas sesiones: cancelar', () => {
   test('con motivo; dice cuántas reservas se han anulado', async () => {
     mocks.cancelSession.mockResolvedValue({ result: 'cancelled', cancelledBookings: 3 })
     expect(await cancelSessionAction(SESSION_ID, '  Festivo ')).toEqual({ ok: true, message: 'Sesión cancelada y 3 reservas anuladas' })
-    expect(mocks.cancelSession).toHaveBeenCalledWith('tx-db', SESSION_ID, 'Festivo')
+    expect(mocks.cancelSession).toHaveBeenCalledWith('tx-db', SESSION_ID, 'Festivo', expect.any(Date), [])
     expect(mocks.refresh).toHaveBeenCalled()
   })
 
   test('sin motivo guarda null; un motivo demasiado largo no cancela', async () => {
     mocks.cancelSession.mockResolvedValue({ result: 'cancelled', cancelledBookings: 0 })
     expect((await cancelSessionAction(SESSION_ID, '')).message).toBe('Sesión cancelada')
-    expect(mocks.cancelSession).toHaveBeenCalledWith('tx-db', SESSION_ID, null)
+    expect(mocks.cancelSession).toHaveBeenCalledWith('tx-db', SESSION_ID, null, expect.any(Date), [])
     expect((await cancelSessionAction(SESSION_ID, 'x'.repeat(201))).ok).toBe(false)
     expect(mocks.cancelSession).toHaveBeenCalledTimes(1)
   })
