@@ -18,7 +18,9 @@ import { anonymizeAccount } from "@/lib/data/account"
 import * as agenda from "@/lib/data/agenda"
 import * as announcements from "@/lib/data/announcements"
 import * as bookingData from "@/lib/data/bookings"
+import type { Promotion } from "@/lib/data/bookings"
 import * as calendar from "@/lib/data/calendar"
+import * as notices from "@/lib/data/notices"
 import * as myBookings from "@/lib/data/my-bookings"
 import * as classTypes from "@/lib/data/class-types"
 import * as incidents from "@/lib/data/incidents"
@@ -132,6 +134,16 @@ function notifyAfterResponse(notices: push.Notice[]) {
     () => {},
     (error) => Sentry.captureException(error),
   ))
+}
+
+/** «Tienes plaza» para quien sale de la lista de espera. Un fallo al preparar el aviso no estropea la operación */
+async function notifyPromotions(promotions: Promotion[]) {
+  if (promotions.length === 0 || !pushPublicKey()) return
+  try {
+    notifyAfterResponse(await notices.promotionNotices(getDb(), promotions))
+  } catch (error) {
+    Sentry.captureException(error)
+  }
 }
 
 // ── Avisos generales (F10) ────────────────────────────────────────────────────────────────────────────────
@@ -261,12 +273,18 @@ export async function bookMySession(sessionId: unknown) {
 
 export async function cancelMyBooking(bookingId: unknown) {
   const viewer = await requireArea("client")
-  return bookingData.cancelBooking(getTxDb(), viewer.userId, bookingId)
+  const promotions: Promotion[] = []
+  const result = await bookingData.cancelBooking(getTxDb(), viewer.userId, bookingId, new Date(), promotions)
+  await notifyPromotions(promotions)
+  return result
 }
 
 export async function changeMyBooking(bookingId: unknown, sessionId: unknown) {
   const viewer = await requireArea("client")
-  return bookingData.changeBooking(getTxDb(), viewer.userId, bookingId, sessionId)
+  const promotions: Promotion[] = []
+  const result = await bookingData.changeBooking(getTxDb(), viewer.userId, bookingId, sessionId, new Date(), promotions)
+  await notifyPromotions(promotions)
+  return result
 }
 
 // ── Límite de intentos de inicio de sesión (lib/data/login-attempts.ts) ──────────────────────────────────
@@ -449,7 +467,12 @@ export async function decideClient(decision: ClientDecision, userId: unknown, pl
     case "reject":
       return (await clients.rejectClient(getDb(), parsed.data)) ? "done" : "conflict"
     case "deactivate":
-      return (await clients.deactivateClient(getTxDb(), parsed.data)) ? "done" : "conflict"
+    {
+      const promotions: Promotion[] = []
+      const done = await clients.deactivateClient(getTxDb(), parsed.data, undefined, undefined, promotions)
+      await notifyPromotions(promotions)
+      return done ? "done" : "conflict"
+    }
   }
 }
 
@@ -582,14 +605,26 @@ export async function saveSession(id: unknown, input: SessionInput | OneOffSessi
   if (id == null) return "classTypeId" in input ? schedule.createOneOffSession(getTxDb(), input) : "invalid_class_type"
   const parsed = scheduleIdSchema.safeParse(id)
   if (!parsed.success) return "not_found"
-  return schedule.updateSession(getTxDb(), parsed.data, input)
+  const promotions: Promotion[] = []
+  const result = await schedule.updateSession(getTxDb(), parsed.data, input, new Date(), promotions)
+  await notifyPromotions(promotions)
+  return result
 }
 
 export async function cancelSession(id: unknown, reason: string | null): Promise<schedule.CancelSessionResult> {
   await requireArea("admin")
   const parsed = scheduleIdSchema.safeParse(id)
   if (!parsed.success) return { result: "not_found" }
-  return schedule.cancelSession(getTxDb(), parsed.data, reason)
+  const affected: { id: string; userId: string }[] = []
+  const result = await schedule.cancelSession(getTxDb(), parsed.data, reason, new Date(), affected)
+  if (affected.length > 0 && pushPublicKey()) {
+    try {
+      notifyAfterResponse(await notices.cancellationNotices(getDb(), parsed.data, reason, affected))
+    } catch (error) {
+      Sentry.captureException(error)
+    }
+  }
+  return result
 }
 
 /**
@@ -599,6 +634,18 @@ export async function cancelSession(id: unknown, reason: string | null): Promise
 export async function generateSessionsFromCron(authorization: string | null) {
   if (!isCronAuthorized(authorization)) return null
   return schedule.generateSessions(getDb())
+}
+
+/**
+ * Recordatorios 2 h antes (api/cron/reminders), mismo secreto que la generación. Idempotente: se puede llamar cada
+ * pocos minutos (cron-job.org con respaldo de GitHub Actions) sin duplicar avisos. Devuelve cuántos se enviaron,
+ * o null si la cabecera no es válida. Espera al envío: aquí no hay respuesta que adelantar.
+ */
+export async function sendRemindersFromCron(authorization: string | null): Promise<number | null> {
+  if (!isCronAuthorized(authorization)) return null
+  if (!pushPublicKey()) return 0
+  const db = getDb()
+  return push.sendNotices(db, webPushSender, await notices.dueReminders(db))
 }
 
 function isCronAuthorized(authorization: string | null) {
@@ -652,7 +699,9 @@ export async function deleteMyAccount(): Promise<DeleteAccountResult> {
   if (!canDeleteAuthUsers()) return "unavailable"
 
   // Transacción: necesita el Pool (el driver HTTP no las admite)
-  const anonymized = await anonymizeAccount(getTxDb(), viewer.userId)
+  const promotions: Promotion[] = []
+  const anonymized = await anonymizeAccount(getTxDb(), viewer.userId, undefined, promotions)
+  await notifyPromotions(promotions)
   await deleteBlob(anonymized?.avatarUrl ?? null)
   try {
     await deleteAuthUser(viewer.userId)
@@ -762,7 +811,10 @@ export async function addClientToSession(sessionId: unknown, userId: unknown) {
 /** Quitar a un cliente de la sesión sin descontar la clase */
 export async function removeBookingFromSession(bookingId: unknown) {
   await requireArea("admin")
-  return sessionDetail.removeBookingFromSession(getTxDb(), bookingId)
+  const promotions: Promotion[] = []
+  const result = await sessionDetail.removeBookingFromSession(getTxDb(), bookingId, new Date(), promotions)
+  await notifyPromotions(promotions)
+  return result
 }
 
 export async function setBookingAttendance(bookingId: unknown, attendance: sessionDetail.Attendance) {

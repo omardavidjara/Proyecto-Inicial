@@ -1,0 +1,32 @@
+# Respaldo del recordatorio de clases (LIMITS D2): si cron-job.org falla, esta llamada cada 30 min en horario del
+# gimnasio los envía igualmente. La ruta es idempotente: llamarla dos veces no duplica avisos.
+# Necesita en GitHub (Settings → Secrets and variables → Actions):
+#   secreto CRON_SECRET (el mismo de Vercel Production) y variable APP_URL (p. ej. https://tu-app.vercel.app).
+#   Sin ellos, el job no hace nada.
+name: Recordatorios (respaldo)
+
+on:
+  schedule:
+    # UTC: de 5:00 a 20:30, cubre las 6:00-22:00 de Madrid en invierno y verano
+    - cron: "*/30 5-20 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  reminders:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    env:
+      CRON_SECRET: ${{ secrets.CRON_SECRET }}
+      APP_URL: ${{ vars.APP_URL }}
+    steps:
+      - name: Llamar a /api/cron/reminders
+        run: |
+          if [ -z "$CRON_SECRET" ] || [ -z "$APP_URL" ]; then
+            echo "Sin CRON_SECRET o APP_URL: nada que hacer."
+            exit 0
+          fi
+          curl --fail --silent --show-error --max-time 30 \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            "$APP_URL/api/cron/reminders"

@@ -5,7 +5,7 @@ import { z } from "zod"
 import { bookings, classTypes, profiles, sessions } from "@/db/schema"
 import type { ClassColor } from "@/lib/sessions"
 
-import { lockSessions, promoteWaitlist } from "./bookings"
+import { lockSessions, promoteWaitlist, type Promotion } from "./bookings"
 import type { Db } from "./db"
 
 // Detalle de una sesión para el administrador (SPEC F6): asistentes, lista de espera, anulaciones tardías,
@@ -182,7 +182,12 @@ export type RemoveResult = "removed" | "session_cancelled" | "not_found"
  * Quitar a un cliente (plaza confirmada o lista de espera): la reserva queda anulada **sin descontar**, aunque
  * falte poco o la sesión ya haya pasado. Si deja una plaza libre en una sesión futura, se promueve la lista de espera.
  */
-export async function removeBookingFromSession(db: Db, bookingId: unknown, now = new Date()): Promise<RemoveResult> {
+export async function removeBookingFromSession(
+  db: Db,
+  bookingId: unknown,
+  now = new Date(),
+  promotions?: Promotion[],
+): Promise<RemoveResult> {
   const parsed = idSchema.safeParse(bookingId)
   if (!parsed.success) return "not_found"
   const [found] = await db.select({ sessionId: bookings.sessionId }).from(bookings).where(eq(bookings.id, parsed.data))
@@ -199,7 +204,7 @@ export async function removeBookingFromSession(db: Db, bookingId: unknown, now =
     if (!booking) return "not_found"
     // La asistencia vuelve a pendiente: una falta ya marcada no debe quedar en una reserva anulada
     await tx.update(bookings).set({ status: "cancelled", cancelledAt: now, attendance: "pending" }).where(eq(bookings.id, parsed.data))
-    if (booking.status === "confirmed") await promoteWaitlist(tx, session.id, now)
+    if (booking.status === "confirmed") await promoteWaitlist(tx, session.id, now, promotions)
     return "removed"
   })
 }

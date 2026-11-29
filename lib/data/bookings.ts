@@ -164,12 +164,15 @@ export async function bookSession(db: Db, userId: string, sessionId: unknown, no
   })
 }
 
+/** Reserva que ha pasado de la lista de espera a confirmada: F10 avisa a su dueño */
+export type Promotion = { id: string; userId: string }
+
 /**
  * Promueve la lista de espera de una sesión ya bloqueada mientras haya plazas: entra el primero (por
  * `waitlisted_at`) cuya tarifa lo permita; los demás siguen esperando. Solo en sesiones programadas que aún no
  * han empezado (después, la lista caduca). Devuelve las reservas promovidas (F10 les avisará por push).
  */
-export async function promoteWaitlist(db: Db, sessionId: string, now = new Date()) {
+export async function promoteWaitlist(db: Db, sessionId: string, now = new Date(), sink?: Promotion[]) {
   const [session] = await db
     .select({ status: sessions.status, startsAt: sessions.startsAt, capacity: sessions.capacity })
     .from(sessions)
@@ -192,6 +195,7 @@ export async function promoteWaitlist(db: Db, sessionId: string, now = new Date(
     promoted.push(candidate)
     free--
   }
+  sink?.push(...promoted)
   return promoted
 }
 
@@ -240,7 +244,13 @@ export type CancelResult = "cancelled" | "late_cancelled" | "left_waitlist" | "n
  * Anular una reserva propia antes de que empiece la sesión. A menos de `cancel_deadline_minutes` queda como
  * tardía y no descuenta hasta que decida el administrador. La plaza se libera y se promueve la lista de espera.
  */
-export async function cancelBooking(db: Db, userId: string, bookingId: unknown, now = new Date()): Promise<CancelResult> {
+export async function cancelBooking(
+  db: Db,
+  userId: string,
+  bookingId: unknown,
+  now = new Date(),
+  promotions?: Promotion[],
+): Promise<CancelResult> {
   const found = await findLiveBooking(db, userId, bookingId)
   if (!found) return "not_found"
   const settings = await getBookingSettings(db)
@@ -250,7 +260,7 @@ export async function cancelBooking(db: Db, userId: string, bookingId: unknown, 
     if (!session || !booking) return "not_found"
     if (session.startsAt <= now) return "closed"
     const result = await releaseBooking(tx, found.id, booking.status, session.startsAt, now, settings)
-    if (booking.status === "confirmed") await promoteWaitlist(tx, session.id, now)
+    if (booking.status === "confirmed") await promoteWaitlist(tx, session.id, now, promotions)
     return result
   })
 }
@@ -275,6 +285,7 @@ export async function changeBooking(
   bookingId: unknown,
   newSessionId: unknown,
   now = new Date(),
+  promotions?: Promotion[],
 ): Promise<ChangeResult> {
   const found = await findLiveBooking(db, userId, bookingId)
   const parsed = sessionIdSchema.safeParse(newSessionId)
@@ -298,7 +309,7 @@ export async function changeBooking(
       const member = await checkMember(tx, userId, newSession.startsAt, settings.timeZone)
       if (member !== "ok") throw new ChangeAborted(member)
       await tx.insert(bookings).values({ sessionId: newSession.id, userId, createdBy: userId, status: "confirmed" })
-      if (booking.status === "confirmed") await promoteWaitlist(tx, oldSession.id, now)
+      if (booking.status === "confirmed") await promoteWaitlist(tx, oldSession.id, now, promotions)
       return released === "late_cancelled" ? "changed_late" : "changed"
     })
   } catch (error) {
@@ -324,7 +335,13 @@ export async function lockFutureSessionsOf(db: Db, userId: string, now = new Dat
  * Segunda parte: anula sus reservas vivas futuras sin descontar y promueve la lista de espera de cada sesión
  * afectada. Si entretanto se coló alguna reserva en otra sesión, la bloquea también.
  */
-export async function cancelFutureBookingsOf(db: Db, userId: string, lockedSessionIds: string[], now = new Date()) {
+export async function cancelFutureBookingsOf(
+  db: Db,
+  userId: string,
+  lockedSessionIds: string[],
+  now = new Date(),
+  promotions?: Promotion[],
+) {
   const future = db.select({ id: sessions.id }).from(sessions).where(gt(sessions.startsAt, now))
   const cancelled = await db
     .update(bookings)
@@ -333,6 +350,6 @@ export async function cancelFutureBookingsOf(db: Db, userId: string, lockedSessi
     .returning({ sessionId: bookings.sessionId })
   const affected = [...new Set(cancelled.map((b) => b.sessionId))].sort()
   await lockSessions(db, affected.filter((id) => !lockedSessionIds.includes(id)))
-  for (const sessionId of affected) await promoteWaitlist(db, sessionId, now)
+  for (const sessionId of affected) await promoteWaitlist(db, sessionId, now, promotions)
   return cancelled.length
 }
