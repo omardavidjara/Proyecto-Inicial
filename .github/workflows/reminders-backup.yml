@@ -1,13 +1,14 @@
-# Respaldo del recordatorio de clases (LIMITS D2): si cron-job.org falla, esta llamada cada 30 min en horario del
-# gimnasio los envía igualmente. La ruta es idempotente: llamarla dos veces no duplica avisos.
+# Recordatorio de clases 2 h antes (LIMITS D2, actualizado el 2026-11-29): único programador, sin cron-job.org.
+# Cada llamada despierta Neon (cómputo limitado): cada 30 min y solo en horario del gimnasio. La ruta es
+# idempotente: llamarla dos veces no duplica avisos. GitHub puede retrasar un `schedule` varios minutos.
 # Necesita en GitHub (Settings → Secrets and variables → Actions):
 #   secreto CRON_SECRET (el mismo de Vercel Production) y variable APP_URL (p. ej. https://tu-app.vercel.app).
 #   Sin ellos, el job no hace nada.
-name: Recordatorios (respaldo)
+name: Recordatorios de clase
 
 on:
   schedule:
-    # UTC: de 5:00 a 20:30, cubre las 6:00-22:00 de Madrid en invierno y verano
+    # UTC: de 5:00 a 20:30 = 6:00-21:30 en invierno y 7:00-22:30 en verano (hora de Madrid)
     - cron: "*/30 5-20 * * *"
   workflow_dispatch:
 
