@@ -1,4 +1,4 @@
-# Recordatorio de clases 2 h antes (LIMITS D2, actualizado el 2026-11-29): único programador, sin cron-job.org.
+# Recordatorio de clases 2 h antes (LIMITS D2): respaldo de cron-job.org, que es el programador principal.
 # Cada llamada despierta Neon (cómputo limitado): cada 30 min y solo en horario del gimnasio. La ruta es
 # idempotente: llamarla dos veces no duplica avisos. GitHub puede retrasar un `schedule` varios minutos.
 # Necesita en GitHub (Settings → Secrets and variables → Actions):
