@@ -59,6 +59,7 @@
   "overrides": {
     "zod": "$zod",
     "better-auth": "1.7.18",
-    "@better-auth/core": "1.7.18"
+    "@better-auth/core": "1.7.18",
+    "domutils": "4.1.2"
   }
 }
