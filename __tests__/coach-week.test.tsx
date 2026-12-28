@@ -14,6 +14,7 @@ vi.mock('@/lib/auth', () => ({ getAuth: () => ({ getSession: async () => ({ data
 vi.mock('@/lib/data/profiles', () => ({ ensureProfile: async () => mocks.viewer, createSignUpProfile: vi.fn(), getMyProfile: vi.fn(), updateMyProfile: vi.fn() }))
 vi.mock('@/lib/data/agenda', () => ({ listCoachSessionsBetween: mocks.listCoachSessionsBetween }))
 vi.mock('@/lib/data/individual-sessions', () => ({ listIndividualClassTypes: async () => [] }))
+vi.mock('@/lib/data/bookings', () => ({ getBookingSettings: async () => ({ timeZone: 'Europe/Madrid', bookingWindowDays: 7, cancelDeadlineMinutes: 120 }) }))
 vi.mock('@/db', () => ({ getDb: () => 'http-db', getTxDb: () => 'tx-db' }))
 vi.mock('next/headers', () => ({ cookies: vi.fn(async () => ({})), headers: vi.fn(async () => new Headers()) }))
 vi.mock('next/navigation', () => ({ redirect: mocks.redirect, notFound: vi.fn(() => { throw new Error('NEXT_NOT_FOUND') }), unstable_rethrow: vi.fn(), usePathname: () => '/entrenador' }))

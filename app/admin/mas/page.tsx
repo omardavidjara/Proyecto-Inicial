@@ -18,7 +18,7 @@ const OPTIONS: Option[] = [
   { label: "Anulaciones tardías", href: "/admin/anulaciones", icon: <CalendarX /> },
   { label: "Entrenadores", href: "/admin/entrenadores", icon: <Users /> },
   { label: "Avisos", href: "/admin/avisos", icon: <Bell /> },
-  { label: "Ajustes", comingIn: "F11", icon: <Settings /> },
+  { label: "Ajustes", href: "/admin/ajustes", icon: <Settings /> },
   { label: "Mi perfil", href: "/admin/perfil", icon: <UserRound /> },
 ]
 

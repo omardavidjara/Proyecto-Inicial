@@ -187,6 +187,7 @@ test('«Más» enlaza a tipos de clase, horario, tarifas y perfil del administra
   expect(within(nav).getByRole('link', { name: /Mi perfil/ }).getAttribute('href')).toBe('/admin/perfil')
   expect(within(nav).getByRole('link', { name: /Horario/ }).getAttribute('href')).toBe('/admin/horario')
   expect(within(nav).getByRole('link', { name: /Tarifas/ }).getAttribute('href')).toBe('/admin/tarifas')
+  expect(within(nav).getByRole('link', { name: /Ajustes/ }).getAttribute('href')).toBe('/admin/ajustes')
   // «Equipo» es solo del desarrollador (SPEC F11)
   expect(within(nav).queryByRole('link', { name: /Equipo/ })).toBeNull()
 })
