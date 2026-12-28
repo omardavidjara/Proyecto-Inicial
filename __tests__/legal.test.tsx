@@ -13,6 +13,7 @@ import { LEGAL, isLegalComplete } from '../lib/legal'
 vi.mock('@/lib/dal', () => ({
   getSessionUser: vi.fn(async () => null),
   accountDeletion: vi.fn(async () => 'available'),
+  isDeveloperViewer: vi.fn(async () => false),
   getMyProfile: vi.fn(async () => ({
     viewer: { userId: '0b4f2c1e-8a8e-4f7b-9a51-2f0f6d1c3a77', fullName: 'Ana', role: 'client', isCoach: false, status: 'active' },
     email: 'ana@example.test',

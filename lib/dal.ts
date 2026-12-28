@@ -215,10 +215,17 @@ async function requireDeveloper(): Promise<Viewer> {
   return viewer
 }
 
-/** Personal del gimnasio o, con búsqueda por nombre, cualquier cuenta activa */
+/** Personal del gimnasio o, con búsqueda por nombre, cualquier cuenta activa. `viewerId` marca la cuenta propia */
 export async function listTeam(query?: unknown) {
-  await requireDeveloper()
-  return team.listTeam(getDb(), typeof query === "string" ? query : undefined)
+  const viewer = await requireDeveloper()
+  const members = await team.listTeam(getDb(), typeof query === "string" ? query : undefined)
+  return { members, viewerId: viewer.userId }
+}
+
+/** ¿Es desarrollador quien consulta? Para mostrar u ocultar enlaces en la zona de administración */
+export async function isDeveloperViewer() {
+  const viewer = await requireArea("admin")
+  return viewer.role === "developer"
 }
 
 export type TeamChangeOutcome = "done" | "invalid" | "self" | "not_found"
