@@ -179,11 +179,22 @@ describe('/admin/tipos-clase', () => {
   })
 })
 
-test('«Más» enlaza a tipos de clase, horario, tarifas y perfil del administrador', () => {
-  render(<MasOpcionesPage />)
+test('«Más» enlaza a tipos de clase, horario, tarifas y perfil del administrador', async () => {
+  as('admin')
+  render(await MasOpcionesPage())
   const nav = screen.getByRole('navigation', { name: 'Más opciones' })
   expect(within(nav).getByRole('link', { name: /Tipos de clase/ }).getAttribute('href')).toBe('/admin/tipos-clase')
   expect(within(nav).getByRole('link', { name: /Mi perfil/ }).getAttribute('href')).toBe('/admin/perfil')
   expect(within(nav).getByRole('link', { name: /Horario/ }).getAttribute('href')).toBe('/admin/horario')
   expect(within(nav).getByRole('link', { name: /Tarifas/ }).getAttribute('href')).toBe('/admin/tarifas')
+  expect(within(nav).getByRole('link', { name: /Ajustes/ }).getAttribute('href')).toBe('/admin/ajustes')
+  // «Equipo» es solo del desarrollador (SPEC F11)
+  expect(within(nav).queryByRole('link', { name: /Equipo/ })).toBeNull()
+})
+
+test('«Más» ofrece «Equipo» al desarrollador', async () => {
+  as('developer')
+  render(await MasOpcionesPage())
+  const nav = screen.getByRole('navigation', { name: 'Más opciones' })
+  expect(within(nav).getByRole('link', { name: /Equipo/ }).getAttribute('href')).toBe('/admin/equipo')
 })

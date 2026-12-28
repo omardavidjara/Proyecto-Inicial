@@ -215,10 +215,17 @@ async function requireDeveloper(): Promise<Viewer> {
   return viewer
 }
 
-/** Personal del gimnasio o, con búsqueda por nombre, cualquier cuenta activa */
+/** Personal del gimnasio o, con búsqueda por nombre, cualquier cuenta activa. `viewerId` marca la cuenta propia */
 export async function listTeam(query?: unknown) {
-  await requireDeveloper()
-  return team.listTeam(getDb(), typeof query === "string" ? query : undefined)
+  const viewer = await requireDeveloper()
+  const members = await team.listTeam(getDb(), typeof query === "string" ? query : undefined)
+  return { members, viewerId: viewer.userId }
+}
+
+/** ¿Es desarrollador quien consulta? Para mostrar u ocultar enlaces en la zona de administración */
+export async function isDeveloperViewer() {
+  const viewer = await requireArea("admin")
+  return viewer.role === "developer"
 }
 
 export type TeamChangeOutcome = "done" | "invalid" | "self" | "not_found"
@@ -256,10 +263,15 @@ export async function saveGymIdentity(input: unknown) {
   return parsed.data
 }
 
+/** Zona horaria del gimnasio (`gym_settings`, SPEC F11): la que decide qué día es «hoy» */
+async function gymTimeZone() {
+  return (await bookingData.getBookingSettings(getDb())).timeZone
+}
+
 /** Mi tarifa de hoy y las clases que me quedan en el periodo (solo las del usuario de la sesión) */
 export async function getMyPlanSummary() {
   const viewer = await requireArea("client")
-  return memberships.getPlanSummary(getDb(), viewer.userId, toDateKey(new Date()))
+  return memberships.getPlanSummary(getDb(), viewer.userId, toDateKey(new Date(), await gymTimeZone()))
 }
 
 /** Nombre de pila para el saludo de «Inicio» */
@@ -772,7 +784,7 @@ export async function deleteMyAccount(): Promise<DeleteAccountResult> {
 export async function getAdminToday(lateLimit: number) {
   await requireArea("admin")
   const db = getDb()
-  const today = toDateKey(new Date())
+  const today = toDateKey(new Date(), await gymTimeZone())
   const [daySessions, late, lateCount] = await Promise.all([
     agenda.listSessionsBetween(db, today, today),
     agenda.listPendingLateCancellations(db, lateLimit),
@@ -784,7 +796,7 @@ export async function getAdminToday(lateLimit: number) {
 /** Agenda: ?vista y ?fecha llegan del navegador y se validan aquí (si no valen, vista Día de hoy) */
 export async function getAdminAgenda(params: { vista?: unknown; fecha?: unknown }) {
   await requireArea("admin")
-  const today = toDateKey(new Date())
+  const today = toDateKey(new Date(), await gymTimeZone())
   const { view, date } = parseAgendaParams(params, today)
   const range = agendaRange(view, date)
   const rows = await agenda.listSessionsBetween(getDb(), range.from, range.to)
@@ -805,8 +817,8 @@ export async function getCoachPeriod(params: CoachPeriodParams) {
 type CoachPeriodParams = { vista?: unknown; fecha?: unknown; semana?: unknown }
 
 /** ?vista (semana | mes) y ?fecha (o ?semana) del navegador, validados; si no valen, la semana de hoy */
-function parseCoachPeriod(params: CoachPeriodParams, now: Date) {
-  const today = toDateKey(now)
+function parseCoachPeriod(params: CoachPeriodParams, now: Date, timeZone: string) {
+  const today = toDateKey(now, timeZone)
   const { date } = parseAgendaParams({ fecha: params.fecha ?? params.semana }, today)
   const view: "semana" | "mes" = params.vista === "mes" ? "mes" : "semana"
   const range = agendaRange(view, date)
@@ -818,7 +830,7 @@ function parseCoachPeriod(params: CoachPeriodParams, now: Date) {
 /** Solo tras comprobar el área: `coachId` es el de la sesión (entrenador) o uno validado (administración) */
 async function coachPeriodFor(coachId: string, params: CoachPeriodParams) {
   const now = new Date()
-  const { period, ...rest } = parseCoachPeriod(params, now)
+  const { period, ...rest } = parseCoachPeriod(params, now, await gymTimeZone())
   const rows = await agenda.listCoachSessionsBetween(getDb(), coachId, rest.range.from, rest.range.to)
   return { ...rest, sessions: rows, summary: summarizeCoachPeriod(rows, period.from, period.to, now) }
 }
@@ -827,7 +839,7 @@ async function coachPeriodFor(coachId: string, params: CoachPeriodParams) {
 export async function getCoachDay(date: string) {
   const viewer = await requireArea("coach")
   const rows = await agenda.listCoachSessionsBetween(getDb(), viewer.userId, date, date)
-  return { today: toDateKey(new Date()), sessions: rows }
+  return { today: toDateKey(new Date(), await gymTimeZone()), sessions: rows }
 }
 
 export async function listLateCancellationsForAdmin() {
@@ -882,7 +894,7 @@ export async function setBookingAttendance(bookingId: unknown, attendance: sessi
 export async function getCoachesOverview(params: CoachPeriodParams) {
   await requireArea("admin")
   const now = new Date()
-  const { period, ...rest } = parseCoachPeriod(params, now)
+  const { period, ...rest } = parseCoachPeriod(params, now, await gymTimeZone())
   const db = getDb()
   const [coaches, rows] = await Promise.all([schedule.listCoaches(db), agenda.listSessionsBetween(db, period.from, period.to, now)])
   return { ...rest, coaches: summarizeCoaches(coaches, rows, period.from, period.to, now) }

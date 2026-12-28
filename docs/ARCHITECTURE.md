@@ -65,7 +65,7 @@ Restricción `check`: `role = 'coach'` implica `is_coach = true`; `role = 'clien
 | cancel_deadline_minutes | int | 120 |
 | reminder_minutes | int | 120 |
 
-`name` y `timezone` solo los cambia el desarrollador; el resto, también el administrador.
+`name` y `timezone` solo los cambia el desarrollador; el resto, también el administrador (F11: `/admin/ajustes`, `lib/data/settings.ts`). `reminder_minutes` fija la antelación del recordatorio push (0 = sin recordatorio). Roles: `/admin/equipo` (`lib/data/team.ts`); nadie cambia su propio rol y un `developer` no se toca desde la app.
 
 ### `class_types`
 id, name, kind enum `group | individual`, duration_minutes, default_capacity, color, is_active. `color` es uno de la paleta (`CLASS_COLORS` de `lib/sessions.ts`), una individual tiene `default_capacity = 1` y `name` es único sin distinguir mayúsculas (`lower(name)`). No se borra un tipo que usan el horario o las sesiones (FK `restrict`): se desactiva.
