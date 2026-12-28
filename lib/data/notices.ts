@@ -10,13 +10,11 @@ import {
 
 import { getBookingSettings, type Promotion } from "./bookings"
 import type { Db } from "./db"
+import { getReminderMinutes } from "./settings"
 import type { Notice } from "./push"
 
 // Avisos push ligados a reservas (SPEC F10 parte 3). Solo construyen los avisos; sendNotices (push.ts) los envía
 // una sola vez por (usuario, tipo, reserva). La referencia de cada aviso es el id de la reserva.
-
-/** Antelación del recordatorio: las sesiones que empiezan dentro de este margen y aún no han empezado */
-export const REMINDER_WINDOW_MINUTES = 120
 
 type Row = { bookingId: string; userId: string; className: string; startsAt: Date }
 
@@ -65,11 +63,13 @@ export async function cancellationNotices(
 }
 
 /**
- * Recordatorios pendientes: plazas confirmadas de sesiones programadas que empiezan en las próximas
- * `REMINDER_WINDOW_MINUTES` y de cuentas activas. Idempotente: repetirlo no duplica avisos (sendNotices).
+ * Recordatorios pendientes: plazas confirmadas de sesiones programadas que empiezan en los próximos
+ * `reminder_minutes` de los ajustes (SPEC F11; 0 = sin recordatorio) y de cuentas activas. Idempotente: repetirlo no duplica avisos (sendNotices).
  */
 export async function dueReminders(db: Db, now = new Date()): Promise<Notice[]> {
-  const until = new Date(now.getTime() + REMINDER_WINDOW_MINUTES * 60_000)
+  const reminderMinutes = await getReminderMinutes(db)
+  if (reminderMinutes <= 0) return []
+  const until = new Date(now.getTime() + reminderMinutes * 60_000)
   const rows = await db
     .select({ bookingId: bookings.id, userId: bookings.userId, className: classTypes.name, startsAt: sessions.startsAt })
     .from(bookings)
