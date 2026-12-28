@@ -30,7 +30,9 @@ import * as memberships from "@/lib/data/memberships"
 import * as plans from "@/lib/data/plans"
 import * as push from "@/lib/data/push"
 import * as schedule from "@/lib/data/schedule"
+import * as gymSettings from "@/lib/data/settings"
 import * as sessionDetail from "@/lib/data/session-detail"
+import * as team from "@/lib/data/team"
 import { clearLoginFailures, isLoginBlocked, recordLoginFailure } from "@/lib/data/login-attempts"
 import { createSignUpProfile, ensureProfile, getMyProfile as selectMyProfile, setMyAvatar, updateMyProfile, type Viewer } from "@/lib/data/profiles"
 import { del } from "@vercel/blob"
@@ -50,6 +52,8 @@ import { pushEndpointSchema, pushSubscriptionSchema } from "@/lib/validation/pus
 import type { ClassTypeInput } from "@/lib/validation/class-types"
 import { INCIDENT_MAX_LIMIT, INCIDENT_PAGE_SIZE, type IncidentInput, type IncidentStatus, type NewIncidentInput } from "@/lib/validation/incidents"
 import type { PlanInput } from "@/lib/validation/plans"
+import { bookingRulesSchema, gymIdentitySchema } from "@/lib/validation/settings"
+import { teamChangeSchema } from "@/lib/validation/team"
 import type { IndividualSessionInput, OneOffSessionInput, ScheduleSlotInput, SessionInput } from "@/lib/validation/schedule"
 
 /** Usuario de la sesión verificada, o `null`. Una sola comprobación por render (`cache`). */
@@ -200,6 +204,56 @@ export async function deleteAnnouncement(id: unknown) {
   const parsed = announcementIdSchema.safeParse(id)
   if (!parsed.success) return false
   return announcements.deleteAnnouncement(getDb(), parsed.data)
+}
+
+// ── Equipo y ajustes del gimnasio (SPEC F11) ──────────────────────────────────────────────────────────────
+
+/** Solo el desarrollador (ARCHITECTURE §5): un administrador va a su inicio */
+async function requireDeveloper(): Promise<Viewer> {
+  const viewer = await requireArea("admin")
+  if (viewer.role !== "developer") redirect(homePathFor(viewer))
+  return viewer
+}
+
+/** Personal del gimnasio o, con búsqueda por nombre, cualquier cuenta activa */
+export async function listTeam(query?: unknown) {
+  await requireDeveloper()
+  return team.listTeam(getDb(), typeof query === "string" ? query : undefined)
+}
+
+export type TeamChangeOutcome = "done" | "invalid" | "self" | "not_found"
+
+/** Cambia el rol y la marca de entrenador de otra cuenta. Nadie cambia el suyo: así no se queda sin acceso */
+export async function changeTeamRole(input: unknown): Promise<TeamChangeOutcome> {
+  const viewer = await requireDeveloper()
+  const parsed = teamChangeSchema.safeParse(input)
+  if (!parsed.success) return "invalid"
+  if (parsed.data.userId === viewer.userId) return "self"
+  return team.changeRole(getDb(), parsed.data.userId, parsed.data.role, parsed.data.isCoach)
+}
+
+/** Ajustes del gimnasio (administración los ve; el desarrollador edita además nombre y zona horaria) */
+export async function getGymSettings() {
+  await requireArea("admin")
+  return gymSettings.getGymSettings(getDb())
+}
+
+/** Guarda las reglas de reserva. `null` si los datos no valen */
+export async function saveBookingRules(input: unknown) {
+  await requireArea("admin")
+  const parsed = bookingRulesSchema.safeParse(input)
+  if (!parsed.success) return null
+  await gymSettings.saveBookingRules(getDb(), parsed.data)
+  return parsed.data
+}
+
+/** Guarda nombre y zona horaria. `null` si los datos no valen */
+export async function saveGymIdentity(input: unknown) {
+  await requireDeveloper()
+  const parsed = gymIdentitySchema.safeParse(input)
+  if (!parsed.success) return null
+  await gymSettings.saveGymIdentity(getDb(), parsed.data)
+  return parsed.data
 }
 
 /** Mi tarifa de hoy y las clases que me quedan en el periodo (solo las del usuario de la sesión) */
