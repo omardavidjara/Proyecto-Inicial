@@ -97,13 +97,14 @@ Cada funcionalidad sustituye su parte del prototipo de la Fase 2: datos de `lib/
 - [x] F11 · Equipo: roles y ajustes del gimnasio (hecho 2026-12-29, PR #80, #82 y #83). `/admin/equipo` (solo desarrollador: cambiar rol y marca de entrenador) y `/admin/ajustes` (reglas de reserva para administración; nombre y zona horaria solo para el desarrollador). `parseCoachPeriod`, `getCoachDay`, `getAdminToday`, `getAdminAgenda` y `getMyPlanSummary` usan la zona de `gym_settings` (AUDITORIA-2026-10-17 #1); el recordatorio push usa `reminder_minutes`.
 
 ## Fase 6 · Auditoría de seguridad
-- [ ] [C] `docs/AUDIT.md` por gravedad: filtrado por usuario en cada consulta a Neon, sesión de Neon Auth, autorización, validación, secretos, cabeceras/CSP, límite de peticiones, dependencias, subida de archivos y protección de datos (lo que dice `/privacidad` coincide con lo que hace la app: datos que se guardan, proveedores, conservación, eliminación de cuenta y vaciado de la caché al cerrar sesión)
+- [x] [C] `docs/AUDIT.md` (2026-12-29: sin críticos; 2 medios, 4 bajos, 1 informativo) por gravedad: filtrado por usuario en cada consulta a Neon, sesión de Neon Auth, autorización, validación, secretos, cabeceras/CSP, límite de peticiones, dependencias, subida de archivos y protección de datos (lo que dice `/privacidad` coincide con lo que hace la app: datos que se guardan, proveedores, conservación, eliminación de cuenta y vaciado de la caché al cerrar sesión)
 - [ ] [C] Separar desarrollo y producción antes de tener clientes reales: rama de desarrollo de Neon para `.env.local` y sin `NEON_API_KEY`/`NEON_PROJECT_ID`/`NEON_AUTH_BRANCH_ID` en local (hoy «Eliminar mi cuenta» en local borra usuarios reales). Desbloquea apagar «Allow Localhost» (Fase 7). AUDITORIA-2026-10-12 #2
 - [ ] [C] `npm audit`: revisar los avisos altos de herramientas de desarrollo (`braces`/`fast-glob` vía `eslint-config-next` y `shadcn`; `esbuild` vía `drizzle-kit`) y actualizarlos o justificarlos en `docs/AUDIT.md`. AUDITORIA-2026-10-12 #3
 - [ ] [T] Activar las alertas de Dependabot y las actualizaciones de seguridad (GitHub → Settings → Code security): hoy están desactivadas. AUDITORIA-2026-10-14 #2
 - [ ] [C] Borrar o reutilizar `getBookingForViewer` (`lib/data/bookings.ts`), que ya no se usa fuera de sus tests. AUDITORIA-2026-10-14 #3
 - [ ] [C] Pasar a la zona horaria de los ajustes los `toDateKey(new Date())` que quedan con la zona por defecto (`app/admin/anulaciones`, `app/admin/clientes`, `app/admin/horario`, `lib/data/clients.ts`, `lib/data/plans.ts`). Heredado de F11
-- [ ] [T] Probar en producción con la cuenta de desarrollador (F11, fusionada sin probar con sesión): Más → Equipo (cambiar el rol de una cuenta de prueba y devolverlo) y Más → Ajustes (guardar las reglas y comprobar que se mantienen). Heredado de F11
+- [x] [T] Probar en producción con la cuenta de desarrollador (F11, fusionada sin probar con sesión): Más → Equipo (cambiar el rol de una cuenta de prueba y devolverlo) y Más → Ajustes (guardar las reglas y comprobar que se mantienen). Heredado de F11. Probado por el usuario el 2026-12-29: correcto
+- [ ] [C] `Permissions-Policy` en `next.config.ts` y decidir la CSP de scripts (hallazgos 2 y 3 de `docs/AUDIT.md`)
 - [ ] 🛑 [T] Revisar la auditoría
 - [ ] [C] Corregir los puntos críticos, un commit por punto
 
