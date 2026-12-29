@@ -7,7 +7,7 @@ import { z } from "zod"
 import { getAuth } from "@/lib/auth"
 import { deleteMyAccount, getViewer, removeMyAvatar, saveMyAvatar, saveMyProfile } from "@/lib/dal"
 import { homePathFor } from "@/lib/roles"
-import { DELETE_CONFIRMATION, profileSchema, type ProfileInput } from "@/lib/validation/auth"
+import { DELETE_CONFIRMATION, PHONE_TAKEN, profileSchema, type ProfileInput } from "@/lib/validation/auth"
 
 export type ProfileState = {
   saved?: boolean
@@ -22,7 +22,7 @@ export async function updateProfile(_prev: ProfileState, formData: FormData): Pr
     const fields = z.flattenError(parsed.error).fieldErrors
     return { fieldErrors: { fullName: fields.fullName?.[0], phone: fields.phone?.[0] } }
   }
-  await saveMyProfile(parsed.data)
+  if ((await saveMyProfile(parsed.data)) === "phone_taken") return { fieldErrors: { phone: PHONE_TAKEN } }
   refresh()
   return { saved: true }
 }

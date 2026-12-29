@@ -41,6 +41,7 @@ Orden = prioridad de implementación en la Fase 5 (cada una es una rama).
 - Mientras está pendiente, solo ve una pantalla "Tu alta está pendiente de aprobación".
 - El administrador aprueba (y le asigna tarifa) o rechaza la solicitud. Rechazar deja la cuenta **de baja** (no se borra, para no permitir registros repetidos sin control).
 - Perfil: nombre, teléfono, foto (cámara o galería). El cliente edita su perfil.
+- **Un teléfono, una cuenta**: no se puede registrar ni guardar un teléfono que ya usa otra cuenta (se avisa en el campo). Se guarda siempre en el mismo formato (`+34600112233`), así que escribirlo con espacios o prefijo distinto no sirve para repetirlo. Al eliminar la cuenta el número queda libre. Los repetidos anteriores a esta regla se quedan solo en la cuenta más antigua; a las demás se les vuelve a pedir.
 - **Baja**: el administrador da de baja a un cliente → no puede reservar; se anulan sus reservas futuras (sin descontar) y se liberan sus plazas; sus datos históricos se conservan. Puede reactivarse.
 - **Eliminar mi cuenta**: cualquier usuario puede pedir desde su perfil que se elimine su cuenta. Se borra el acceso y se **anonimizan** sus datos personales (nombre, teléfono, foto); el historial de reservas queda sin datos personales para las estadísticas. Es obligatorio para publicar en la App Store y lo exige el RGPD.
 
@@ -194,6 +195,7 @@ Flujo: la app abre siempre en **Inicio de sesión**; con sesión iniciada, cada 
 - 2026-11-07 · Avisos generales (F10, PR 2): administración los publica en «Avisos» (título y texto) y los elimina; no se editan porque el push enviado no se puede cambiar. Los reciben todas las cuentas activas, también entrenadores (los leen en su zona, con una entrada «Avisos» en el menú) y administración. Al cliente le salen los 3 últimos en «Inicio» y un punto en la campana si hay sin leer.
 - 2026-10-17 · Avisos push (F10, PR 1): cada persona los activa o desactiva en su perfil (y quien espera el alta, en «Cuenta pendiente»); en iPhone, solo con la app instalada. Primer aviso automático: «Alta aprobada». Al cerrar sesión, ese dispositivo deja de recibirlos.
 - 2026-10-17 · Calendario del cliente con vistas Día · Semana · Mes; las sesiones fuera de la ventana de reserva llevan «Se abre …» (opción a).
+- 2026-12-29 · Teléfono único por cuenta: se avisa de que ya está registrado (aunque revele que alguien tiene cuenta con ese número; hay límite de intentos y el gimnasio es pequeño).
 - 2026-10-16 · Primera entrada: nombre y apellidos y teléfono obligatorios para todos («Completa tus datos»), para que el gimnasio sepa quién es cada cliente que se registra.
 - 2026-10-16 · Pantalla «Instalar la app» (`/instalar`, pública): botón «Instalar» en Android cuando el navegador lo ofrece y pasos para Android e iPhone; avisa de que en iPhone las push necesitan la app instalada.
 

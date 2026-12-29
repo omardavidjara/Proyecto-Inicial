@@ -1,4 +1,4 @@
-import { and, eq, isNull } from "drizzle-orm"
+import { and, eq, isNull, ne } from "drizzle-orm"
 
 import { profiles } from "@/db/schema"
 import type { SessionUser } from "@/lib/validation/auth"
@@ -67,12 +67,37 @@ export async function getMyProfile(db: Db, viewer: Viewer) {
   return row ?? null
 }
 
-/** Cada uno edita solo su perfil (el de la sesión) y nunca uno ya eliminado */
-export async function updateMyProfile(db: Db, viewer: Viewer, input: { fullName: string; phone: string }) {
-  await db
-    .update(profiles)
-    .set({ fullName: input.fullName, phone: input.phone })
-    .where(and(eq(profiles.userId, viewer.userId), isNull(profiles.deletedAt)))
+/** ¿Lo usa ya otra cuenta? `exceptUserId`: la propia (guardar el mismo teléfono no es un conflicto) */
+export async function isPhoneTaken(db: Db, phone: string, exceptUserId?: string) {
+  const [row] = await db
+    .select({ userId: profiles.userId })
+    .from(profiles)
+    .where(and(eq(profiles.phone, phone), exceptUserId ? ne(profiles.userId, exceptUserId) : undefined))
+    .limit(1)
+  return Boolean(row)
+}
+
+/** El índice único `profiles_phone_uq` salta si dos cuentas guardan el mismo teléfono a la vez */
+function isPhoneConflict(error: unknown) {
+  const e = error as { code?: string; cause?: { code?: string } }
+  return (e?.code ?? e?.cause?.code) === "23505"
+}
+
+export type UpdateProfileResult = "saved" | "phone_taken"
+
+/** Cada uno edita solo su perfil (el de la sesión) y nunca uno ya eliminado. El teléfono no puede ser de otra cuenta */
+export async function updateMyProfile(db: Db, viewer: Viewer, input: { fullName: string; phone: string }): Promise<UpdateProfileResult> {
+  if (await isPhoneTaken(db, input.phone, viewer.userId)) return "phone_taken"
+  try {
+    await db
+      .update(profiles)
+      .set({ fullName: input.fullName, phone: input.phone })
+      .where(and(eq(profiles.userId, viewer.userId), isNull(profiles.deletedAt)))
+  } catch (error) {
+    if (isPhoneConflict(error)) return "phone_taken"
+    throw error
+  }
+  return "saved"
 }
 
 /** Cambia (o quita, con null) la foto del perfil de la sesión. Devuelve la anterior, para borrar el archivo */

@@ -57,6 +57,13 @@
       "when": 1794054315238,
       "tag": "0007_profiles_announcements_seen_at",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798549040882,
+      "tag": "0008_profiles_phone_unique",
+      "breakpoints": true
     }
   ]
 }
