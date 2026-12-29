@@ -5,9 +5,9 @@ import { redirect } from "next/navigation"
 import { z } from "zod"
 
 import { getAuth } from "@/lib/auth"
-import { isLoginRateLimited, isRateLimited, noteAttempt, noteLoginFailure, noteLoginSuccess, removeMyPushDevice, saveSignUpProfile } from "@/lib/dal"
+import { isLoginRateLimited, isPhoneRegistered, isRateLimited, noteAttempt, noteLoginFailure, noteLoginSuccess, removeMyPushDevice, saveSignUpProfile } from "@/lib/dal"
 import { confirmEmailPath, LOGIN_PATH } from "@/lib/roles"
-import { resendCodeSchema, signInSchema, signUpSchema, verifyEmailSchema, type SignUpInput } from "@/lib/validation/auth"
+import { PHONE_TAKEN, resendCodeSchema, signInSchema, signUpSchema, verifyEmailSchema, type SignUpInput } from "@/lib/validation/auth"
 
 export type SignInState = {
   error?: string
@@ -101,6 +101,9 @@ export async function signUpWithEmail(_prev: SignUpState, formData: FormData): P
 
   if (await isRateLimited("signup", email)) return { values, error: TOO_MANY_ATTEMPTS }
   await noteAttempt("signup", email)
+
+  // Un teléfono, una cuenta: se avisa antes de crear nada en Neon Auth
+  if (await isPhoneRegistered(phone)) return { values, fieldErrors: { phone: PHONE_TAKEN } }
 
   const { data, error } = await getAuth().signUp.email({ name: fullName, email, password })
   if (error) {

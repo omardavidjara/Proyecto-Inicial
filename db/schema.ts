@@ -84,6 +84,8 @@ export const profiles = pgTable(
     check("profiles_coach_is_coach", sql`${t.role} <> 'coach' or ${t.isCoach}`),
     check("profiles_client_not_coach", sql`${t.role} <> 'client' or not ${t.isCoach}`),
     index("profiles_status_role_idx").on(t.status, t.role),
+    // Un teléfono, una cuenta (las eliminadas lo dejan a null y no cuentan)
+    uniqueIndex("profiles_phone_uq").on(t.phone).where(sql`${t.phone} is not null`),
     index("profiles_full_name_trgm_idx").using("gin", sql`${t.fullName} gin_trgm_ops`),
   ],
 );

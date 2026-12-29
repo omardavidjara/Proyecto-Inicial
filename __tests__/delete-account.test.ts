@@ -26,7 +26,7 @@ afterAll(async () => {
 
 async function person(overrides: Partial<typeof profiles.$inferInsert> = {}) {
   const userId = randomUUID()
-  await db.insert(profiles).values({ userId, fullName: 'Ana Prueba', phone: '600112233', avatarUrl: 'https://x/avatars/a/foto.webp', status: 'active', ...overrides })
+  await db.insert(profiles).values({ userId, fullName: 'Ana Prueba', phone: `+34${Math.floor(600000000 + Math.random() * 99999999)}`, avatarUrl: 'https://x/avatars/a/foto.webp', status: 'active', ...overrides })
   return userId
 }
 async function booking(userId: string, startsInHours: number) {
