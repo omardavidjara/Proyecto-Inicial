@@ -18,6 +18,7 @@ vi.mock('@vercel/blob/client', () => ({ upload: vi.fn() }))
 vi.mock('@/lib/auth', () => ({ getAuth: vi.fn() }))
 
 import { completeProfile, updateProfile } from '../app/(cuenta)/perfil/actions'
+import { PHONE_TAKEN } from '@/lib/validation/auth'
 import CompleteProfilePage from '../app/(auth)/completar-perfil/page'
 import PerfilPage from '../app/(cuenta)/perfil/page'
 import PendingPage from '../app/(auth)/pendiente/page'
@@ -82,6 +83,13 @@ describe('guardar el perfil', () => {
     expect(mocks.refresh).toHaveBeenCalled()
   })
 
+  test('teléfono de otra cuenta: avisa en el campo y no refresca', async () => {
+    mocks.saveMyProfile.mockResolvedValueOnce('phone_taken')
+    const state = await updateProfile({}, form({ fullName: 'Ana López', phone: '600112233' }))
+    expect(state).toEqual({ fieldErrors: { phone: PHONE_TAKEN } })
+    expect(mocks.refresh).not.toHaveBeenCalled()
+  })
+
   test('datos no válidos: no guarda y marca los campos', async () => {
     const state = await updateProfile({}, form({ fullName: 'A', phone: '12' }))
     expect(state.fieldErrors?.fullName).toBeTruthy()
@@ -138,7 +146,7 @@ describe('primera entrada: completar los datos (/completar-perfil)', () => {
   test('al guardar, sigue a /pendiente (cuenta nueva) o a su inicio (cuenta activa)', async () => {
     setProfile('pending', 'client', null)
     await expect(completeProfile({}, form({ fullName: 'Ana López', phone: '600112233' }))).rejects.toThrow('NEXT_REDIRECT /pendiente')
-    expect(mocks.saveMyProfile).toHaveBeenCalledWith({ fullName: 'Ana López', phone: '600112233' })
+    expect(mocks.saveMyProfile).toHaveBeenCalledWith({ fullName: 'Ana López', phone: '+34600112233' })
     setProfile('active', 'client', null)
     await expect(completeProfile({}, form({ fullName: 'Ana López', phone: '600112233' }))).rejects.toThrow('NEXT_REDIRECT /inicio')
   })

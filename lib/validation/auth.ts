@@ -22,11 +22,24 @@ export const fullNameSchema = z
   // Al menos nombre y un apellido, para que el gimnasio sepa quién es cada cliente
   .refine((value) => value.split(/\s+/).length >= 2, "Escribe tu nombre y apellidos")
 
-/** Teléfono: dígitos con prefijo + opcional; se guarda sin espacios, guiones ni paréntesis */
+/**
+ * Un mismo número se guarda siempre igual, porque el teléfono es único por cuenta: sin espacios, guiones ni
+ * paréntesis, «00» como «+» y, si son 9 cifras españolas (empiezan por 6, 7, 8 o 9), con el prefijo «+34».
+ * Así «600 11 22 33», «0034600112233» y «+34600112233» son el mismo teléfono.
+ */
+export function normalizePhone(value: string) {
+  const compact = value.replace(/[\s().-]/g, "").replace(/^00/, "+")
+  return /^[6-9][0-9]{8}$/.test(compact) ? `+34${compact}` : compact
+}
+
+/** Un teléfono solo puede tener una cuenta */
+export const PHONE_TAKEN = "Este teléfono ya está registrado en otra cuenta. Si es tuyo, entra con esa cuenta o escribe al gimnasio."
+
+/** Teléfono: dígitos con prefijo + opcional, en el formato único de `normalizePhone` */
 export const phoneSchema = z
   .string("Escribe tu teléfono")
   .trim()
-  .transform((value) => value.replace(/[\s().-]/g, ""))
+  .transform(normalizePhone)
   .pipe(z.string().regex(/^\+?[0-9]{9,15}$/, "Escribe un teléfono válido (9 a 15 cifras, con prefijo si no es español)"))
 
 /** Mínimo y máximo de Neon Auth (Better Auth) para contraseñas */

@@ -34,7 +34,7 @@ import * as gymSettings from "@/lib/data/settings"
 import * as sessionDetail from "@/lib/data/session-detail"
 import * as team from "@/lib/data/team"
 import { clearLoginFailures, isLoginBlocked, recordLoginFailure } from "@/lib/data/login-attempts"
-import { createSignUpProfile, ensureProfile, getMyProfile as selectMyProfile, setMyAvatar, updateMyProfile, type Viewer } from "@/lib/data/profiles"
+import { createSignUpProfile, ensureProfile, getMyProfile as selectMyProfile, isPhoneTaken, setMyAvatar, updateMyProfile, type Viewer } from "@/lib/data/profiles"
 import { del } from "@vercel/blob"
 
 import { agendaRange, parseAgendaParams } from "@/lib/agenda"
@@ -415,10 +415,15 @@ export async function getMyProfile() {
   return { viewer, email: user?.email ?? "", fullName: profile?.fullName ?? viewer.fullName, phone: profile?.phone ?? null, avatarUrl: profile?.avatarUrl ?? null }
 }
 
-/** Guarda nombre y teléfono del usuario de la sesión */
+/** Guarda nombre y teléfono del usuario de la sesión. `phone_taken`: el teléfono ya es de otra cuenta */
 export async function saveMyProfile(input: { fullName: string; phone: string }) {
   const viewer = await requireViewer()
-  await updateMyProfile(getDb(), viewer, input)
+  return updateMyProfile(getDb(), viewer, input)
+}
+
+/** Registro: ¿ya hay una cuenta con este teléfono? (aún no hay sesión; el teléfono ya llega normalizado) */
+export async function isPhoneRegistered(phone: string) {
+  return isPhoneTaken(getDb(), phone)
 }
 
 // ── Altas y bajas de clientes (F1, solo administración) ─────────────────────────────────────────────────

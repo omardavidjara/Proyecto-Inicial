@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   isRateLimited: vi.fn(),
   noteAttempt: vi.fn(),
   saveSignUpProfile: vi.fn(),
+  isPhoneRegistered: vi.fn(),
   captureException: vi.fn(),
   redirect: vi.fn((url: string) => {
     throw new Error(`NEXT_REDIRECT ${url}`)
@@ -27,6 +28,7 @@ vi.mock('@/lib/dal', () => ({
   isRateLimited: mocks.isRateLimited,
   noteAttempt: mocks.noteAttempt,
   saveSignUpProfile: mocks.saveSignUpProfile,
+  isPhoneRegistered: mocks.isPhoneRegistered,
 }))
 vi.mock('@sentry/nextjs', () => ({ captureException: mocks.captureException, captureMessage: vi.fn() }))
 vi.mock('next/navigation', () => ({ redirect: mocks.redirect }))
@@ -34,6 +36,7 @@ vi.mock('next/navigation', () => ({ redirect: mocks.redirect }))
 import { resendEmailCode, signUpWithEmail, verifyEmailCode } from '../app/(auth)/actions'
 import ConfirmEmailPage from '../app/(auth)/confirmar-correo/page'
 import RegisterPage from '../app/(auth)/registro/page'
+import { PHONE_TAKEN } from '@/lib/validation/auth'
 
 const USER_ID = '0b4f2c1e-8a8e-4f7b-9a51-2f0f6d1c3a77'
 const CONFIRM = 'NEXT_REDIRECT /confirmar-correo?correo=ana%40example.test'
@@ -79,8 +82,18 @@ describe('acción de registro', () => {
     mocks.signUpEmail.mockResolvedValue({ data: { user: { id: USER_ID } }, error: null })
     await expect(signUpWithEmail({}, form(valid))).rejects.toThrow(CONFIRM)
     expect(mocks.signUpEmail).toHaveBeenCalledWith({ name: 'Ana Prueba', email: 'ana@example.test', password: 'una-clave-larga' })
-    expect(mocks.saveSignUpProfile).toHaveBeenCalledWith({ userId: USER_ID, fullName: 'Ana Prueba', phone: '600112233' })
+    expect(mocks.saveSignUpProfile).toHaveBeenCalledWith({ userId: USER_ID, fullName: 'Ana Prueba', phone: '+34600112233' })
     expect(mocks.noteAttempt).toHaveBeenCalledWith('signup', 'ana@example.test')
+  })
+
+  test('teléfono ya registrado: avisa en el campo y no crea nada en Neon Auth', async () => {
+    mocks.isPhoneRegistered.mockResolvedValueOnce(true)
+    const state = await signUpWithEmail({}, form(valid))
+    expect(state.fieldErrors?.phone).toBe(PHONE_TAKEN)
+    expect(state.values?.phone).toBe('600 11 22 33')
+    expect(mocks.isPhoneRegistered).toHaveBeenCalledWith('+34600112233')
+    expect(mocks.signUpEmail).not.toHaveBeenCalled()
+    expect(mocks.saveSignUpProfile).not.toHaveBeenCalled()
   })
 
   test.each([

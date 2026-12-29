@@ -46,7 +46,7 @@ Convenciones: `id uuid` (default `gen_random_uuid()`), `created_at`/`updated_at 
 |---|---|---|
 | user_id | uuid PK, = neon_auth.user.id (sin FK, ver §2) | |
 | full_name | text | |
-| phone | text null | |
+| phone | text null | único entre cuentas (`profiles_phone_uq`, parcial: ignora nulos); formato único `normalizePhone` (`+34…`) |
 | avatar_url | text null | foto de perfil (almacenamiento: ver §11) |
 | role | enum `developer \| admin \| coach \| client` | default `client` |
 | is_coach | boolean | default `false`. `true` en todo `coach`; un `admin`/`developer` con `true` también imparte clases |
