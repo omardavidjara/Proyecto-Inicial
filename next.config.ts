@@ -1,10 +1,20 @@
 import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
 
-// CSP base para toda la web: solo directivas que no afectan a los scripts ni a los estilos de Next.
-// Impiden incrustar la app en otra web (clickjacking), cambiar la base de las URL relativas, enviar
-// formularios a otro dominio y cargar plugins. La parte de scripts (nonce) queda para la Fase 6.
+// CSP de toda la web. Sin nonce (haría dinámicas todas las páginas, y eso pesa en el plan gratuito de Vercel):
+// los scripts y estilos en línea de Next siguen permitidos ('unsafe-inline'), pero no se carga código de otros
+// dominios, se acota adónde puede conectar la web y de dónde salen las imágenes, y no se puede incrustar la
+// app (clickjacking), cambiar la base de las URL, enviar formularios fuera ni cargar plugins.
+// - connect-src: Sentry (errores) y Vercel Blob (subida directa de la foto de perfil; blob: para reducirla).
+// - img-src: la foto de perfil vive en Vercel Blob (data:/blob: para la vista previa).
+// - 'unsafe-eval' solo en desarrollo (React lo usa para depurar).
+const isDev = process.env.NODE_ENV !== "production";
 const BASE_CSP = [
+  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https://*.public.blob.vercel-storage.com",
+  "font-src 'self' data:",
+  `connect-src 'self' blob: https://*.sentry.io https://*.blob.vercel-storage.com https://vercel.com${isDev ? " ws:" : ""}`,
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -26,6 +36,8 @@ const nextConfig: NextConfig = {
           { key: "X-Frame-Options", value: "DENY" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "Content-Security-Policy", value: BASE_CSP },
+          // La app no usa cámara, micrófono ni ubicación: se desactivan por si entrara código ajeno
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
         ],
       },
       {
