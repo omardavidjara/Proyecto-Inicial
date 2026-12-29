@@ -8,7 +8,7 @@ import { Button, buttonVariants } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { CLIENT_MAX_LIMIT, CLIENT_PAGE_SIZE, type ClientRow } from "@/lib/data/clients"
 import { formatDayLong, toDateKey } from "@/lib/dates"
-import { countClientsForAdmin, listActivePlansForAdmin, listClientsForAdmin, listMembershipsForAdmin } from "@/lib/dal"
+import { countClientsForAdmin, getGymClock, listActivePlansForAdmin, listClientsForAdmin, listMembershipsForAdmin } from "@/lib/dal"
 import type { ProfileStatus } from "@/lib/roles"
 import { cn } from "@/lib/utils"
 
@@ -32,7 +32,7 @@ export default async function ClientesPage({ searchParams }: PageProps<"/admin/c
   const { estado, q, limite } = await searchParams
   const tab = TABS.find((t) => t.param === estado) ?? TABS[0]
   const query = typeof q === "string" ? q.trim().slice(0, 60) : ""
-  const today = toDateKey(new Date())
+  const { today, timeZone } = await getGymClock()
   const [clients, counts, plans] = await Promise.all([
     listClientsForAdmin(tab.status, query, limite),
     countClientsForAdmin(query),
@@ -112,7 +112,7 @@ export default async function ClientesPage({ searchParams }: PageProps<"/admin/c
                     {client.planName ? `Tarifa: ${client.planName}` : "Sin tarifa"}
                   </span>
                 ) : null}
-                <span className="text-xs text-muted-foreground first-letter:uppercase">{dateLine(client)}</span>
+                <span className="text-xs text-muted-foreground first-letter:uppercase">{dateLine(client, timeZone)}</span>
               </div>
               <ClientActions
                 userId={client.userId}
@@ -140,8 +140,8 @@ export default async function ClientesPage({ searchParams }: PageProps<"/admin/c
   )
 }
 
-function dateLine(client: ClientRow) {
-  const day = (date: Date) => formatDayLong(toDateKey(date))
+function dateLine(client: ClientRow, timeZone: string) {
+  const day = (date: Date) => formatDayLong(toDateKey(date, timeZone))
   if (client.status === "pending") return `Solicitada el ${day(client.createdAt)}`
   if (client.status === "inactive" && client.deactivatedAt) return `De baja desde el ${day(client.deactivatedAt)}`
   return `Cliente desde el ${day(client.approvedAt ?? client.createdAt)}`

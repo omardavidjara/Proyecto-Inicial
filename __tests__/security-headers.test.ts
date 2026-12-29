@@ -12,6 +12,10 @@ test('cabeceras de seguridad en toda la web, con la CSP base', async () => {
   for (const directive of ["frame-ancestors 'none'", "base-uri 'self'", "form-action 'self'", "object-src 'none'"]) {
     expect(csp).toContain(directive)
   }
-  // Sin script-src ni default-src todavía: con ellos haría falta un nonce por petición (Fase 6)
-  expect(csp).not.toMatch(/script-src|default-src/)
+  // Scripts solo propios (con 'unsafe-inline' de Next, sin nonce) y destinos acotados
+  expect(csp).toMatch(/script-src 'self' 'unsafe-inline'/)
+  expect(csp).not.toMatch(/script-src[^;]*https?:/)
+  expect(csp).toContain('connect-src')
+  expect(csp).toContain('img-src')
+  expect(headers['Permissions-Policy']).toBe('camera=(), microphone=(), geolocation=()')
 })

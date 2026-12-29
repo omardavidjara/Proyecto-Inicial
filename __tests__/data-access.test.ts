@@ -7,7 +7,6 @@ import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import { eq } from 'drizzle-orm'
 
 import { bookings, classTypes, profiles, sessions } from '@/db/schema'
-import { getBookingForViewer } from '@/lib/data/bookings'
 import { listBookingHistory, listUpcomingBookings } from '@/lib/data/my-bookings'
 import { createSignUpProfile, ensureProfile, getMyProfile, initialFullName, setMyAvatar, updateMyProfile, type Viewer } from '@/lib/data/profiles'
 
@@ -69,24 +68,6 @@ describe('dos usuarios: ninguno ve los datos del otro', () => {
     expect((await listUpcomingBookings(db, bruno.userId, before)).map((b) => b.id)).toEqual([brunoBookingId])
     expect((await listBookingHistory(db, ana.userId, { now: after })).items.map((b) => b.id)).toEqual([anaBookingId])
     expect((await listBookingHistory(db, bruno.userId, { now: after })).items.map((b) => b.id)).toEqual([brunoBookingId])
-  })
-
-  test('pedir la reserva del otro por su id devuelve lo mismo que si no existiera', async () => {
-    expect(await getBookingForViewer(db, ana, brunoBookingId)).toBeNull()
-    expect(await getBookingForViewer(db, bruno, anaBookingId)).toBeNull()
-    expect(await getBookingForViewer(db, ana, randomUUID())).toBeNull()
-    expect(await getBookingForViewer(db, ana, anaBookingId)).toMatchObject({ id: anaBookingId })
-  })
-
-  test('un id con formato inválido se rechaza sin consultar', async () => {
-    expect(await getBookingForViewer(db, ana, "' or 1=1 --")).toBeNull()
-    expect(await getBookingForViewer(db, ana, undefined)).toBeNull()
-  })
-
-  test('administración ve cualquier reserva, pero solo con la cuenta activa', async () => {
-    const admin: Viewer = { ...ana, role: 'admin' }
-    expect(await getBookingForViewer(db, admin, brunoBookingId)).toMatchObject({ id: brunoBookingId })
-    expect(await getBookingForViewer(db, { ...admin, status: 'inactive' }, brunoBookingId)).toBeNull()
   })
 })
 

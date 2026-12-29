@@ -3,15 +3,13 @@ import { Page } from "@/components/app-shell/app-shell"
 import { LateCancellations } from "@/components/admin/late-cancellations"
 import { lateCancellationItem } from "@/lib/agenda"
 import { LATE_CANCELLATIONS_LIMIT } from "@/lib/data/agenda"
-import { listLateCancellationsForAdmin } from "@/lib/dal"
-import { toDateKey } from "@/lib/dates"
+import { getGymClock, listLateCancellationsForAdmin } from "@/lib/dal"
 
 export const metadata: Metadata = { title: "Anulaciones tardías" }
 
 // SPEC F6: anulaciones con menos antelación de la permitida. Hasta que se decide, la clase no se descuenta
 export default async function AnulacionesPage() {
-  const rows = await listLateCancellationsForAdmin()
-  const today = toDateKey(new Date())
+  const [rows, { today }] = await Promise.all([listLateCancellationsForAdmin(), getGymClock()])
 
   return (
     <Page title="Anulaciones tardías" backHref="/admin" wide>

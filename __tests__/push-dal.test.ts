@@ -28,6 +28,7 @@ vi.mock('@/lib/data/clients', async (importOriginal) => ({ ...(await importOrigi
 vi.mock('@/lib/data/push', () => ({ savePushDevice: mocks.savePushDevice, removePushDevice: mocks.removePushDevice, sendNotices: mocks.sendNotices }))
 vi.mock('@/lib/push', () => ({ pushPublicKey: () => mocks.publicKey, webPushSender: 'sender' }))
 vi.mock('@sentry/nextjs', () => ({ captureException: vi.fn() }))
+vi.mock('@/lib/data/bookings', async (importOriginal) => ({ ...(await importOriginal<object>()), getBookingSettings: async () => ({ timeZone: 'Europe/Madrid' }) }))
 vi.mock('@/db', () => ({ getDb: () => 'http-db', getTxDb: () => 'tx-db' }))
 vi.mock('next/headers', () => ({ cookies: vi.fn(async () => ({})), headers: vi.fn(async () => new Headers()) }))
 vi.mock('next/navigation', () => ({ redirect: mocks.redirect, unstable_rethrow: vi.fn() }))

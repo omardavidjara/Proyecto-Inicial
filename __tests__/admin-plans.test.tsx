@@ -26,6 +26,7 @@ vi.mock('@/lib/data/plans', () => ({
   setPlanActive: mocks.setPlanActive,
   deletePlan: mocks.deletePlan,
 }))
+vi.mock('@/lib/data/bookings', async (importOriginal) => ({ ...(await importOriginal<object>()), getBookingSettings: async () => ({ timeZone: 'Europe/Madrid' }) }))
 vi.mock('@/db', () => ({ getDb: () => 'http-db', getTxDb: () => 'tx-db' }))
 vi.mock('next/headers', () => ({ cookies: vi.fn(async () => ({})), headers: vi.fn(async () => new Headers()) }))
 vi.mock('next/navigation', () => ({ redirect: mocks.redirect, unstable_rethrow: vi.fn(), usePathname: () => '/admin/tarifas' }))
