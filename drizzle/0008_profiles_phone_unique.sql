@@ -5,4 +5,10 @@ UPDATE "profiles" SET "phone" = CASE
   ELSE "phone"
 END
 WHERE "phone" IS NOT NULL;--> statement-breakpoint
+-- Repetidos: el número se queda en la cuenta más antigua; las demás lo dejan vacío
+UPDATE "profiles" AS p SET "phone" = NULL
+WHERE p."phone" IS NOT NULL AND EXISTS (
+  SELECT 1 FROM "profiles" AS o
+  WHERE o."phone" = p."phone" AND (o."created_at", o."user_id") < (p."created_at", p."user_id")
+);--> statement-breakpoint
 CREATE UNIQUE INDEX "profiles_phone_uq" ON "profiles" USING btree ("phone") WHERE "profiles"."phone" is not null;

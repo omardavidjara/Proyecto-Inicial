@@ -1,5 +1,6 @@
 // Un teléfono, una cuenta: formato único, aviso previo e índice único como red de seguridad
 import { randomUUID } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 
 import { createSignUpProfile, ensureProfile, isPhoneTaken, updateMyProfile, type Viewer } from '@/lib/data/profiles'
@@ -70,5 +71,24 @@ describe('un teléfono solo puede tener una cuenta', () => {
     await db.update(profiles).set({ phone: null }).where(eq(profiles.userId, ana.userId))
     expect(await isPhoneTaken(db, '+34611000001')).toBe(false)
     expect(await updateMyProfile(db, bruno, { fullName: 'Bruno Prueba', phone: '+34611000001' })).toBe('saved')
+  })
+})
+
+describe('migración 0008 con datos anteriores', () => {
+  test('unifica el formato y, si se repite, conserva el número la cuenta más antigua', async () => {
+    const { profiles } = await import('@/db/schema')
+    const { inArray, sql } = await import('drizzle-orm')
+    await db.execute(sql`drop index "profiles_phone_uq"`)
+    const [vieja, nueva] = [randomUUID(), randomUUID()]
+    await db.insert(profiles).values([
+      { userId: nueva, fullName: 'Nueva Prueba', phone: '0034622000002', createdAt: new Date('2026-02-01') },
+      { userId: vieja, fullName: 'Vieja Prueba', phone: '622000002', createdAt: new Date('2026-01-01') },
+    ])
+
+    const migration = readFileSync('drizzle/0008_profiles_phone_unique.sql', 'utf8')
+    for (const statement of migration.split('--> statement-breakpoint')) await db.execute(sql.raw(statement))
+
+    const rows = await db.select().from(profiles).where(inArray(profiles.userId, [vieja, nueva]))
+    expect(Object.fromEntries(rows.map((row) => [row.userId, row.phone]))).toEqual({ [vieja]: '+34622000002', [nueva]: null })
   })
 })
