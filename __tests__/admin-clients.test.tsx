@@ -39,6 +39,7 @@ vi.mock('@/lib/data/clients', () => ({
 }))
 vi.mock('@/lib/data/plans', () => ({ listPlans: mocks.listPlans }))
 vi.mock('@/lib/data/memberships', () => ({ listMemberships: mocks.listMemberships }))
+vi.mock('@/lib/data/bookings', async (importOriginal) => ({ ...(await importOriginal<object>()), getBookingSettings: async () => ({ timeZone: 'Europe/Madrid' }) }))
 vi.mock('@/db', () => ({ getDb: () => 'http-db', getTxDb: () => 'tx-db' }))
 vi.mock('next/headers', () => ({ cookies: vi.fn(async () => ({})), headers: vi.fn(async () => new Headers()) }))
 vi.mock('next/navigation', () => ({ redirect: mocks.redirect, unstable_rethrow: vi.fn(), usePathname: () => '/admin/clientes' }))
@@ -76,10 +77,10 @@ beforeEach(() => {
 
 describe('acción de altas y bajas', () => {
   test.each([
-    ['approve', 'approveClient', 'done', ['tx-db', CLIENT_ID, null], 'Alta aprobada'],
+    ['approve', 'approveClient', 'done', ['tx-db', CLIENT_ID, null, expect.any(String)], 'Alta aprobada'],
     ['reject', 'rejectClient', true, ['http-db', CLIENT_ID], 'Alta rechazada'],
-    ['reactivate', 'reactivateClient', 'done', ['tx-db', CLIENT_ID, null], 'Cliente reactivado'],
-    ['deactivate', 'deactivateClient', true, ['tx-db', CLIENT_ID, undefined, undefined, []], 'dado de baja'],
+    ['reactivate', 'reactivateClient', 'done', ['tx-db', CLIENT_ID, null, expect.any(String)], 'Cliente reactivado'],
+    ['deactivate', 'deactivateClient', true, ['tx-db', CLIENT_ID, expect.any(String), undefined, []], 'dado de baja'],
   ] as const)('%s: llama a la capa de datos y refresca', async (decision, fn, resolved, args, message) => {
     mocks[fn].mockResolvedValue(resolved)
     const result = await decideClientAction(decision, CLIENT_ID)
@@ -126,7 +127,7 @@ describe('/admin/clientes', () => {
   test('por defecto, pendientes: pestaña marcada y botones de aprobar y rechazar', async () => {
     mocks.listClients.mockResolvedValue([row('pending')])
     render(await ClientesPage({ params: Promise.resolve({}), searchParams: Promise.resolve({}) }))
-    expect(mocks.listClients).toHaveBeenCalledWith('http-db', 'pending', { query: '', limit: 50 })
+    expect(mocks.listClients).toHaveBeenCalledWith('http-db', 'pending', { query: '', limit: 50 }, expect.any(String))
     const tabs = screen.getByRole('navigation', { name: 'Estado de los clientes' })
     expect(within(tabs).getByRole('link', { name: /^Pendientes/ }).getAttribute('aria-current')).toBe('page')
     expect(screen.getByText('Ana Prueba')).toBeDefined()
@@ -138,7 +139,7 @@ describe('/admin/clientes', () => {
   test('activos: dar de baja', async () => {
     mocks.listClients.mockResolvedValue([row('active', { approvedAt: new Date('2026-10-06T10:00:00Z') })])
     render(await ClientesPage({ params: Promise.resolve({}), searchParams: Promise.resolve({ estado: 'activo' }) }))
-    expect(mocks.listClients).toHaveBeenCalledWith('http-db', 'active', { query: '', limit: 50 })
+    expect(mocks.listClients).toHaveBeenCalledWith('http-db', 'active', { query: '', limit: 50 }, expect.any(String))
     expect(screen.getByRole('button', { name: 'Dar de baja' })).toBeDefined()
     expect(screen.getByRole('link', { name: 'Ana Prueba' }).getAttribute('href')).toBe(`/admin/clientes/${CLIENT_ID}`)
   })
@@ -152,13 +153,13 @@ describe('/admin/clientes', () => {
   test('un estado inventado en la URL cae en pendientes', async () => {
     mocks.listClients.mockResolvedValue([])
     render(await ClientesPage({ params: Promise.resolve({}), searchParams: Promise.resolve({ estado: 'todos' }) }))
-    expect(mocks.listClients).toHaveBeenCalledWith('http-db', 'pending', { query: '', limit: 50 })
+    expect(mocks.listClients).toHaveBeenCalledWith('http-db', 'pending', { query: '', limit: 50 }, expect.any(String))
   })
   test('pestañas con su recuento; buscar conserva la pestaña y la pestaña conserva la búsqueda', async () => {
     mocks.listClients.mockResolvedValue([row('active')])
     mocks.countClientsByStatus.mockResolvedValue({ pending: 2, active: 1, inactive: 4 })
     render(await ClientesPage({ params: Promise.resolve({}), searchParams: Promise.resolve({ estado: 'activo', q: '  ana ' }) }))
-    expect(mocks.listClients).toHaveBeenCalledWith('http-db', 'active', { query: 'ana', limit: 50 })
+    expect(mocks.listClients).toHaveBeenCalledWith('http-db', 'active', { query: 'ana', limit: 50 }, expect.any(String))
     expect(mocks.countClientsByStatus).toHaveBeenCalledWith('http-db', 'ana')
     const tabs = screen.getByRole('navigation', { name: 'Estado de los clientes' })
     expect(within(tabs).getByRole('link', { name: 'Baja 4' }).getAttribute('href')).toBe('/admin/clientes?estado=baja&q=ana')
@@ -178,11 +179,11 @@ describe('/admin/clientes', () => {
     mocks.listClients.mockResolvedValue(Array.from({ length: 50 }, (_, i) => row('pending', { userId: `u${i}` })))
     mocks.countClientsByStatus.mockResolvedValue({ pending: 120, active: 0, inactive: 0 })
     render(await ClientesPage({ params: Promise.resolve({}), searchParams: Promise.resolve({ limite: '99999' }) }))
-    expect(mocks.listClients).toHaveBeenCalledWith('http-db', 'pending', { query: '', limit: 50 })
+    expect(mocks.listClients).toHaveBeenCalledWith('http-db', 'pending', { query: '', limit: 50 }, expect.any(String))
     expect(screen.getByRole('link', { name: 'Ver más (50 de 120)' }).getAttribute('href')).toBe('/admin/clientes?estado=pendiente&limite=100')
     cleanup()
     render(await ClientesPage({ params: Promise.resolve({}), searchParams: Promise.resolve({ limite: '100' }) }))
-    expect(mocks.listClients).toHaveBeenLastCalledWith('http-db', 'pending', { query: '', limit: 100 })
+    expect(mocks.listClients).toHaveBeenLastCalledWith('http-db', 'pending', { query: '', limit: 100 }, expect.any(String))
   })
 
   test('solo administración ve la lista', async () => {
@@ -197,7 +198,7 @@ describe('tarifa al aprobar, reactivar y cambiar', () => {
   test('aprobar con tarifa la pasa a la capa de datos', async () => {
     mocks.approveClient.mockResolvedValue('done')
     expect((await decideClientAction('approve', CLIENT_ID, PLAN_ID)).ok).toBe(true)
-    expect(mocks.approveClient).toHaveBeenCalledWith('tx-db', CLIENT_ID, PLAN_ID)
+    expect(mocks.approveClient).toHaveBeenCalledWith('tx-db', CLIENT_ID, PLAN_ID, expect.any(String))
   })
 
   test('una tarifa que ya no está activa, o un id inválido, no aprueba', async () => {

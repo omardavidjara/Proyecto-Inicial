@@ -140,13 +140,14 @@ function SessionsView({
   sessions,
   classTypes,
   coaches,
+  timeZone,
 }: { tabs: React.ReactNode } & Awaited<ReturnType<typeof getUpcomingSessionsForAdmin>>) {
-  const today = toDateKey(new Date())
+  const today = toDateKey(new Date(), timeZone)
   const options = { classTypes, coaches, today }
   const canCreate = classTypes.some((t) => t.isActive)
   const days = new Map<string, SessionRow[]>()
   for (const session of sessions) {
-    const key = toDateKey(session.startsAt)
+    const key = toDateKey(session.startsAt, timeZone)
     days.set(key, [...(days.get(key) ?? []), session])
   }
 
@@ -179,7 +180,7 @@ function SessionsView({
                       <span aria-hidden="true" className={cn("absolute inset-y-0 left-0 w-1.5", CLASS_COLOR_BG[session.color])} />
                       <div className={cn("flex min-w-0 flex-1 flex-col gap-0.5", cancelled && "opacity-60")}>
                         <span className="flex flex-wrap items-center gap-2">
-                          <span className="font-medium tabular-nums">{`${toTimeKey(session.startsAt)} – ${toTimeKey(session.endsAt)}`}</span>
+                          <span className="font-medium tabular-nums">{`${toTimeKey(session.startsAt, timeZone)} – ${toTimeKey(session.endsAt, timeZone)}`}</span>
                           <span className={cn("truncate font-medium", cancelled && "line-through")}>{session.className}</span>
                           {cancelled ? <Badge variant="destructive">Cancelada</Badge> : null}
                           {session.isOneOff ? <Badge variant="outline">Suelta</Badge> : null}

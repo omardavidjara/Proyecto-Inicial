@@ -3,8 +3,7 @@
 import { refresh } from "next/cache"
 import { z } from "zod"
 
-import { changeClientPlan, decideClient } from "@/lib/dal"
-import { toDateKey } from "@/lib/dates"
+import { changeClientPlan, decideClient, getGymClock } from "@/lib/dal"
 import { changePlanSchema } from "@/lib/validation/plans"
 
 const decisionSchema = z.enum(["approve", "reject", "deactivate", "reactivate"])
@@ -43,7 +42,7 @@ export type ChangePlanFormState = {
 
 /** Cambiar o quitar la tarifa de un cliente activo desde hoy o una fecha futura */
 export async function changeClientPlanAction(_prev: ChangePlanFormState, formData: FormData): Promise<ChangePlanFormState> {
-  const parsed = changePlanSchema(toDateKey(new Date())).safeParse({
+  const parsed = changePlanSchema((await getGymClock()).today).safeParse({
     planId: formData.get("planId"),
     startsOn: formData.get("startsOn"),
   })

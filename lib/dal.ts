@@ -268,6 +268,13 @@ async function gymTimeZone() {
   return (await bookingData.getBookingSettings(getDb())).timeZone
 }
 
+/** Zona del gimnasio y «hoy» en ella, para las pantallas y acciones de administración que muestran o validan fechas */
+export async function getGymClock() {
+  await requireArea("admin")
+  const timeZone = await gymTimeZone()
+  return { timeZone, today: toDateKey(new Date(), timeZone) }
+}
+
 /** Mi tarifa de hoy y las clases que me quedan en el periodo (solo las del usuario de la sesión) */
 export async function getMyPlanSummary() {
   const viewer = await requireArea("client")
@@ -434,7 +441,8 @@ const clientLimitSchema = z.coerce.number().int().min(clients.CLIENT_PAGE_SIZE).
 
 export async function listClientsForAdmin(status: ProfileStatus, query?: unknown, limit?: unknown) {
   await requireArea("admin")
-  return clients.listClients(getDb(), status, { query: clientQuerySchema.parse(query), limit: clientLimitSchema.parse(limit) })
+  const today = toDateKey(new Date(), await gymTimeZone())
+  return clients.listClients(getDb(), status, { query: clientQuerySchema.parse(query), limit: clientLimitSchema.parse(limit) }, today)
 }
 
 export async function countClientsForAdmin(query?: unknown) {
@@ -445,7 +453,7 @@ export async function countClientsForAdmin(query?: unknown) {
 /** Tarifas activas para elegir al aprobar, reactivar o cambiar la tarifa */
 export async function listActivePlansForAdmin() {
   await requireArea("admin")
-  return (await plans.listPlans(getDb())).filter((plan) => plan.isActive)
+  return (await plans.listPlans(getDb(), toDateKey(new Date(), await gymTimeZone()))).filter((plan) => plan.isActive)
 }
 
 /** Historial de tarifas de los clientes de la lista */
@@ -521,21 +529,22 @@ export async function decideClient(decision: ClientDecision, userId: unknown, pl
   const plan = planId == null || planId === "" ? null : planIdSchema.safeParse(planId)
   if (plan && !plan.success) return "plan_not_found"
   const planIdValue = plan ? plan.data : null
+  const today = toDateKey(new Date(), await gymTimeZone())
   switch (decision) {
     // Transacciones (perfil + tarifa o reservas): necesitan el Pool, el driver HTTP no las admite
     case "approve": {
-      const outcome = await clients.approveClient(getTxDb(), parsed.data, planIdValue)
+      const outcome = await clients.approveClient(getTxDb(), parsed.data, planIdValue, today)
       if (outcome === "done") notifyAfterResponse([{ userId: parsed.data, kind: "account_approved", refId: null, message: accountApprovedMessage() }])
       return outcome
     }
     case "reactivate":
-      return clients.reactivateClient(getTxDb(), parsed.data, planIdValue)
+      return clients.reactivateClient(getTxDb(), parsed.data, planIdValue, today)
     case "reject":
       return (await clients.rejectClient(getDb(), parsed.data)) ? "done" : "conflict"
     case "deactivate":
     {
       const promotions: Promotion[] = []
-      const done = await clients.deactivateClient(getTxDb(), parsed.data, undefined, undefined, promotions)
+      const done = await clients.deactivateClient(getTxDb(), parsed.data, today, undefined, promotions)
       await notifyPromotions(promotions)
       return done ? "done" : "conflict"
     }
@@ -588,7 +597,7 @@ export async function deleteClassType(id: unknown): Promise<classTypes.DeleteRes
 
 export async function listPlansForAdmin() {
   await requireArea("admin")
-  return plans.listPlans(getDb())
+  return plans.listPlans(getDb(), toDateKey(new Date(), await gymTimeZone()))
 }
 
 /** Crea (sin id) o edita una tarifa */
@@ -657,12 +666,13 @@ export async function deleteScheduleSlot(id: unknown): Promise<schedule.DeleteRe
 export async function getUpcomingSessionsForAdmin() {
   await requireArea("admin")
   const db = getDb()
-  const [sessionRows, types, coaches] = await Promise.all([
+  const [sessionRows, types, coaches, timeZone] = await Promise.all([
     schedule.listUpcomingSessions(db),
     classTypes.listClassTypes(db),
     schedule.listCoaches(db),
+    gymTimeZone(),
   ])
-  return { sessions: sessionRows, classTypes: types, coaches }
+  return { sessions: sessionRows, classTypes: types, coaches, timeZone }
 }
 
 /** Crea una sesión suelta (sin id) o edita una sesión */
